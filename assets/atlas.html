@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Atlas · 技能星图</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<header id="topbar">
+  <div class="brand">
+    <div class="logo"><span></span></div>
+    <div>
+      <div class="brand-title">Skill Atlas <em>技能星图</em></div>
+      <div class="brand-sub" id="stats"></div>
+    </div>
+  </div>
+  <div class="search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" placeholder="找 skill：名字、用途、关键词…  ( / )" autocomplete="off" spellcheck="false">
+    <div id="results" class="results"></div>
+  </div>
+  <div class="right">
+    <div class="seg" id="views">
+      <button data-view="galaxy" class="on" title="按任务分类的星系（1）">星图</button>
+      <button data-view="flow" title="工作流与调用链（2）">流程</button>
+      <button data-view="time" title="按上次使用时间排开（3）">时间线</button>
+    </div>
+    <button class="icon-btn" id="filterBtn" title="筛选">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16l-6 8v5l-4 2v-7z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="filters" class="pop hidden"></div>
+
+<aside id="side">
+  <section>
+    <h3>星系 <small>任务分类</small></h3>
+    <div id="catList"></div>
+  </section>
+  <section>
+    <h3>沉睡的星 <small>很久没用</small></h3>
+    <div id="sleepList"></div>
+  </section>
+  <button class="side-toggle" id="sideToggle" title="收起/展开">‹</button>
+</aside>
+
+<aside id="panel" class="closed"><div id="panelBody"></div></aside>
+
+<div id="tip" class="tip hidden"></div>
+<div id="hint" class="hint hidden"></div>
+
+<footer id="legend">
+  <div class="lg"><i class="lg-star bright"></i>常用 · 最近用过</div>
+  <div class="lg"><i class="lg-star dim"></i>很久没用</div>
+  <div class="lg"><i class="lg-ring"></i>从未用过</div>
+  <div class="lg"><i class="lg-orbit"></i>工作流</div>
+  <div class="lg"><i class="lg-line calls"></i>调用</div>
+  <div class="lg"><i class="lg-line feeds"></i>衔接</div>
+  <div class="lg"><i class="lg-line overlaps"></i>功能相近</div>
+  <div class="lg"><i class="lg-line mentions"></i>文件提及</div>
+</footer>
+
+<div id="zoom">
+  <button data-z="in" title="放大">+</button>
+  <button data-z="out" title="缩小">−</button>
+  <button data-z="fit" title="全部显示（F）">⤢</button>
+</div>
+
+<script id="atlas-data" type="application/json">__DATA__</script>
+<script>const LIVE = __LIVE__;</script>
+<script>/*__JS__*/</script>
+</body>
+</html>

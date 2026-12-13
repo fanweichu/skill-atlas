@@ -1,0 +1,4 @@
+interface:
+  display_name: "技能星图"
+  short_description: "把各个 AI 的 skill 画成可交互星图：分类、调用关系、多久没用"
+  default_prompt: "使用 $skill-atlas 更新并打开我的技能星图。"
