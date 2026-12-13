@@ -393,17 +393,21 @@ function drawNebulae(w) {
     const img = nebulaSprite(C.cat), size = C.R * 2.9;
     const breathe = 1 + Math.sin(T * 0.25 + hash(C.cat.id) % 7) * 0.025;
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(T * 0.012 + (hash(C.cat.id) % 628) / 100); ctx.scale(breathe, breathe);
-    ctx.globalAlpha = 0.95 * w;
+    const dimmed = state.region && state.region.cat && state.region.cat.id !== C.cat.id ? 0.45 : 1;
+    C._glow = lerp(C._glow || 0, state.hoverRegion === C ? 1 : 0, 0.15);
+    ctx.globalAlpha = 0.95 * w * dimmed;
     ctx.drawImage(img, -size / 2, -size / 2, size, size);
+    if (C._glow > 0.02) { ctx.globalAlpha = 0.5 * w * C._glow; ctx.drawImage(img, -size / 2, -size / 2, size, size); }
     ctx.restore();
   }
   ctx.restore();
-  // faint boundary arcs
+  // boundary rings: faint dotted, solid and bright under the mouse
   ctx.save();
   for (const C of galaxyCats) {
-    ctx.globalAlpha = 0.16 * w; ctx.strokeStyle = C.cat.color; ctx.lineWidth = 1 / cam.k;
-    ctx.setLineDash([2 / cam.k, 9 / cam.k]);
-    ctx.beginPath(); ctx.arc(C.x, C.y, C.R + 6, 0, Math.PI * 2); ctx.stroke();
+    const g = C._glow || 0;
+    ctx.globalAlpha = (0.16 + 0.5 * g) * w; ctx.strokeStyle = C.cat.color; ctx.lineWidth = (1 + g) / cam.k;
+    ctx.setLineDash(g > 0.5 ? [] : [2 / cam.k, 9 / cam.k]);
+    ctx.beginPath(); ctx.arc(C.x, C.y, C.R + 6 + g * 4, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.restore();
 }
@@ -419,7 +423,8 @@ function drawFlowFrames(w) {
     const grd = ctx.createLinearGradient(g.x, g.y, g.x + g.w, g.y + g.h);
     grd.addColorStop(0, hexA(g.color, 0.10)); grd.addColorStop(1, "rgba(120,140,255,0.03)");
     ctx.fillStyle = grd; roundRect(g.x, g.y, g.w, g.h, 22); ctx.fill();
-    ctx.strokeStyle = hexA(g.color, 0.35); ctx.lineWidth = 1 / cam.k; ctx.stroke();
+    const hov = state.hoverRegion === g;
+    ctx.strokeStyle = hexA(g.color, hov ? 0.9 : 0.35); ctx.lineWidth = (hov ? 2 : 1) / cam.k; ctx.stroke();
   }
   if (flowLoose) {
     ctx.globalAlpha = w * 0.8; ctx.strokeStyle = "rgba(150,165,220,0.18)"; ctx.setLineDash([4 / cam.k, 6 / cam.k]);
@@ -655,21 +660,53 @@ function drawLabels(focus) {
 let _ff = null; const fontFam = () => (_ff = _ff || getComputedStyle(document.body).fontFamily);
 
 // ------------------------------------------------------------------ camera helpers
-function bounds(list) {
+function bounds(list, nodesOnly) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const n of list) { const p = n.pos[state.view]; x0 = Math.min(x0, p.x - 40); y0 = Math.min(y0, p.y - 40); x1 = Math.max(x1, p.x + 40); y1 = Math.max(y1, p.y + 40); }
+  if (nodesOnly) return [x0, y0, x1, y1];
   if (state.view === "galaxy") for (const C of galaxyCats) { x0 = Math.min(x0, C.x - C.R); x1 = Math.max(x1, C.x + C.R); y0 = Math.min(y0, C.y - C.R - 40); y1 = Math.max(y1, C.y + C.R); }
   if (state.view === "flow") { for (const g of flowGroups) { x0 = Math.min(x0, g.x); y0 = Math.min(y0, g.y); x1 = Math.max(x1, g.x + g.w); y1 = Math.max(y1, g.y + g.h); } if (flowLoose) { x1 = Math.max(x1, flowLoose.x + flowLoose.w); y1 = Math.max(y1, flowLoose.y + flowLoose.h); } }
   if (state.view === "time" && timeAxis) { x0 = Math.min(x0, timeAxis.label - 20); x1 = Math.max(x1, timeAxis.W + 60); y0 = Math.min(y0, -110); y1 = Math.max(y1, timeAxis.h); }
   return [x0, y0, x1, y1];
 }
+function setRegion(R) {
+  state.region = R;
+  const b = $("#back");
+  if (R) $("span", b).textContent = `返回全图 · 当前：${R.cat ? R.cat.name : R.title}`;
+  b.classList.toggle("hidden", !R);
+}
 function fit(list) {
+  setRegion(null);
   list = list || nodes.filter((n) => n.visible);
   if (!list.length) return;
-  const [x0, y0, x1, y1] = bounds(list);
+  zoomToRect(...bounds(list));
+}
+function zoomToRect(x0, y0, x1, y1, maxK = 2.2) {
   const sideW = state.sideCollapsed || W < 1000 ? 0 : 250, availW = W - sideW - (state.selected ? 420 : 0) - 60, availH = H - 170;
-  cam.tk = clamp(Math.min(availW / (x1 - x0), availH / (y1 - y0)), 0.18, 2.2);
+  cam.tk = clamp(Math.min(availW / (x1 - x0), availH / (y1 - y0)), 0.18, maxK);
   cam.tx = (x0 + x1) / 2 - (sideW / 2) / cam.tk; cam.ty = (y0 + y1) / 2 - 10 / cam.tk;
+}
+// zoom into one nebula (galaxy view) or one chain frame (flow view)
+function zoomToRegion(R) {
+  setRegion(R);
+  if (R.cat) {
+    // frame the stars themselves (plus room for labels and the galaxy title), not the whole glow
+    const list = R.nodes.filter((n) => n.visible);
+    let [x0, y0, x1, y1] = list.length ? bounds(list, true) : [R.x - 60, R.y - 60, R.x + 60, R.y + 60];
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = Math.max((x1 - x0) / 2 + 60, 150), hh = Math.max((y1 - y0) / 2 + 40, 110);
+    zoomToRect(cx - hw, cy - hh, cx + hw, cy + hh, 3.2);
+  }
+  else zoomToRect(R.x - 20, R.y - 20, R.x + R.w + 20, R.y + R.h + 20, 2.4);
+}
+function regionAt(sx, sy) {
+  const [wx, wy] = toWorld(sx, sy);
+  if (state.view === "galaxy" && viewW.galaxy > 0.5) {
+    let best = null, bd = Infinity;
+    for (const C of galaxyCats) { const d = Math.hypot(wx - C.x, wy - C.y) / (C.R + 24); if (d < 1 && d < bd) { best = C; bd = d; } }
+    return best;
+  }
+  if (state.view === "flow" && viewW.flow > 0.5) return flowGroups.find((g) => wx >= g.x && wx <= g.x + g.w && wy >= g.y && wy <= g.y + g.h) || null;
+  return null;
 }
 function flyTo(n, k) {
   const p = n.pos[state.view];
@@ -683,7 +720,7 @@ function pick(sx, sy) {
   let best = null, bd = Infinity;
   for (const n of nodes) {
     if (n.a < 0.3) continue;
-    const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(n.r + 6, 12 / cam.k);
+    const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(n.r + 6, 16 / cam.k);
     if (d < lim && d < bd) { best = n; bd = d; }
   }
   return best;
@@ -698,15 +735,27 @@ cv.addEventListener("pointermove", (e) => {
   }
   const n = pick(e.clientX, e.clientY);
   if (n !== state.hover) state.hover = n;
-  cv.classList.toggle("pointing", !!n);
-  if (n) showTip(n, e.clientX, e.clientY); else hideTip();
+  const R = n ? null : regionAt(e.clientX, e.clientY);
+  state.hoverRegion = R && R !== state.region ? R : null;
+  cv.classList.toggle("pointing", !!n || !!state.hoverRegion);
+  if (n) showTip(n, e.clientX, e.clientY);
+  else if (state.hoverRegion) showRegionTip(state.hoverRegion, e.clientX, e.clientY);
+  else hideTip();
 });
 cv.addEventListener("pointerup", (e) => {
   cv.classList.remove("dragging");
-  if (drag && !drag.moved) { const n = pick(e.clientX, e.clientY); if (n) select(n); else if (state.selected) select(null); }
+  if (drag && !drag.moved) {
+    const n = pick(e.clientX, e.clientY);
+    if (n) select(n);
+    else {
+      const R = regionAt(e.clientX, e.clientY);
+      if (state.selected) select(null);
+      if (R && R !== state.region) { zoomToRegion(R); state.hoverRegion = null; hideTip(); cv.classList.remove("pointing"); }
+    }
+  }
   drag = null;
 });
-cv.addEventListener("pointerleave", () => { state.hover = null; hideTip(); });
+cv.addEventListener("pointerleave", () => { state.hover = null; state.hoverRegion = null; hideTip(); });
 cv.addEventListener("dblclick", (e) => { if (!pick(e.clientX, e.clientY)) fit(); });
 cv.addEventListener("wheel", (e) => {
   e.preventDefault();
@@ -726,16 +775,29 @@ function showTip(n, x, y) {
   const r = tip.getBoundingClientRect();
   tip.style.left = clamp(x + 16, 8, W - r.width - 8) + "px"; tip.style.top = clamp(y + 14, 8, H - r.height - 8) + "px";
 }
+function showRegionTip(R, x, y) {
+  if (R.cat) {
+    const used = R.nodes.filter((n) => n.days !== null && n.days <= 30).length;
+    tip.innerHTML = `<b style="color:${R.cat.color}">${esc(R.cat.name)}</b><span class="id">${R.nodes.length} 颗星</span>
+      ${R.cat.blurb ? `<p>${esc(R.cat.blurb)}</p>` : ""}<div class="when">近 30 天用过 ${used} 个 · 点击放大这个星系</div>`;
+  } else {
+    tip.innerHTML = `<b style="color:${R.color}">${esc(R.title)}</b><span class="id">${esc(R.sub)}</span><div class="when">点击放大这条流程</div>`;
+  }
+  tip.classList.remove("hidden");
+  const r = tip.getBoundingClientRect();
+  tip.style.left = clamp(x + 16, 8, W - r.width - 8) + "px"; tip.style.top = clamp(y + 14, 8, H - r.height - 8) + "px";
+}
 function hideTip() { tip.classList.add("hidden"); }
 
 window.addEventListener("keydown", (e) => {
   if (e.target.matches("input, textarea, select")) { if (e.key === "Escape") e.target.blur(); return; }
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
-  else if (e.key === "Escape") { if (state.query) setQuery(""); else select(null); closeFilters(); }
+  else if (e.key === "Escape") { if (state.query) setQuery(""); else if (state.selected) select(null); else fit(); closeFilters(); }
   else if (e.key === "1") setView("galaxy"); else if (e.key === "2") setView("flow"); else if (e.key === "3") setView("time");
   else if (e.key === "f" || e.key === "F") fit();
 });
 
+$("#back").addEventListener("click", () => fit());
 $$("#zoom button").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.z === "fit") fit(); else cam.tk = clamp(cam.tk * (b.dataset.z === "in" ? 1.35 : 1 / 1.35), 0.15, 4.5);
 }));
@@ -834,9 +896,10 @@ function renderSide() {
     return `<div class="cat" data-cat="${esc(c.id)}" title="${esc(c.blurb || "")}"><span class="orb" style="color:${c.color}"></span><span class="nm">${esc(c.name)}</span><span class="ct">${ct}</span></div>`;
   }).join("") || `<div class="empty">没有可显示的分类</div>`;
   $$(".cat").forEach((el) => el.addEventListener("click", () => {
-    const list = nodes.filter((n) => n.visible && n.cat && n.cat.id === el.dataset.cat);
     if (state.view !== "galaxy") setView("galaxy");
-    select(null); fit(list);
+    select(null);
+    const C = galaxyCats.find((g) => g.cat.id === el.dataset.cat);
+    if (C) zoomToRegion(C);
   }));
   const sleepy = vis.filter((n) => n.s.layer !== "system" && n.s.layer !== "archived" && (n.days === null || n.days >= 45))
     .sort((a, b) => (b.days ?? 1e6) - (a.days ?? 1e6));
@@ -1032,5 +1095,8 @@ for (const v in viewW) viewW[v] = v === state.view ? 1 : 0;
 fit(); cam.x = cam.tx; cam.y = cam.ty; cam.k = cam.tk * 0.6;
 setHint();
 requestAnimationFrame(frame);
-window.__atlas = { state, nodes: () => nodes, edges: () => edges, select: (id) => select(byId.get(id)), setView };
+window.__atlas = { state, nodes: () => nodes, edges: () => edges, select: (id) => select(byId.get(id)), setView,
+  // read-only screen geometry, used by automated checks
+  geometry: () => ({ k: cam.k, regions: galaxyCats.map((C) => { const [x, y] = toScreen(C.x, C.y); return { id: C.cat.id, x, y, r: C.R * cam.k }; }),
+    stars: nodes.filter((n) => n.visible).map((n) => { const [x, y] = toScreen(n.x, n.y); return { id: n.id, cat: n.cat && n.cat.id, x, y }; }) }) };
 })();
