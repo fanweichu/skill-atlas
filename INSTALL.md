@@ -19,7 +19,6 @@ command -v zstd || echo "没有 zstd"           # 只影响 Codex 使用次数�
 git clone https://github.com/fanweichu/skill-atlas.git ~/.agents/skills/skill-atlas
 ```
 
-- 仓库是私有的：clone 失败、提示要登录时，先看 `gh auth status`。已登录就用 `gh repo clone fanweichu/skill-atlas ~/.agents/skills/skill-atlas`；没登录就请用户运行 `gh auth login`，或者配置好能访问这个仓库的 SSH key，再改用 `git@github.com:fanweichu/skill-atlas.git`。
 - 目标目录已经存在时，进去执行 `git pull`，不要删掉重下。
 
 ## 3. 注册到各个 AI
