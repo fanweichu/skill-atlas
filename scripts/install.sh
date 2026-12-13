@@ -37,4 +37,6 @@ if ! python3 -c 'import compression.zstd' 2>/dev/null && ! python3 -c 'import zs
     echo "  note: Codex history is zstd-compressed; install the 'zstd' package to count Codex usage"
   fi
 fi
-echo "[skill-atlas] done. Next: python3 -B \"$SRC/scripts/atlas.py\" scan"
+# smoke test: the CLI loads and can see its data folder
+python3 -B "$SRC/scripts/atlas.py" status >/dev/null 2>&1 || { echo "  warning: 'atlas.py status' failed; run it by hand to see why"; exit 1; }
+echo "[skill-atlas] installed. First run: ask your AI to \"更新技能星图\" (or follow SKILL.md: scan -> AI analysis -> build -> serve)."

@@ -9,18 +9,24 @@
 
 工作分两步：脚本扫描 skill 目录和本机的历史对话，然后让 AI 只分析新增或变化的 skill，写出分类、说明和关系。手动修正保存在单独的文件里，重新扫描不会覆盖。
 
-## 安装（给 AI 看的步骤）
+## 安装
 
-需要 Python 3.9+，不依赖第三方包。如果要统计 Codex 的使用记录，还需要 `zstd`（Linux 上装 `zstd` 包，macOS 上 `brew install zstd`）。
+把下面这句话发给你在用的 AI（Claude Code、Codex、Gemini CLI 都可以）：
+
+> 请按 https://github.com/fanweichu/skill-atlas 仓库里的 INSTALL.md 安装技能星图，装好后做第一次刷新并打开它。
+
+AI 会按 [INSTALL.md](INSTALL.md) 完成全部步骤：检查环境、clone、注册到各个 AI、首次分析、打开页面。需要 Python 3.9+，不依赖第三方包；统计 Codex 使用次数还需要 `zstd`。
+
+手动安装也只要两条命令：
 
 ```bash
-git clone <repo-url> ~/.agents/skills/skill-atlas   # 也可以放在别处，install.sh 会建链接
+git clone https://github.com/fanweichu/skill-atlas.git ~/.agents/skills/skill-atlas
 sh ~/.agents/skills/skill-atlas/scripts/install.sh
 ```
 
-`install.sh` 会把 skill 链接到 `~/.agents/skills`（Codex、Gemini CLI 读这里），如果存在 `~/.claude`，也链接到 `~/.claude/skills`（Claude Code 读这里）。已有的同名真实文件夹不会被覆盖。
-
 装好后对 AI 说“打开技能星图”或“更新 skill 地图”即可，具体流程见 [SKILL.md](SKILL.md)。
+
+**隐私**：扫描和统计由本地脚本完成，不联网。分类和关系由你自己的 AI 来分析：它会读取每个 skill 的简介、SKILL.md 开头一段、目录结构，以及历史对话的统计摘要（只有会话标题和次数，没有对话正文），这些内容会像平时对话一样发给该 AI 的服务商。页面服务只监听 `127.0.0.1`。所有结果都存放在下面的数据目录里，不会写进这个仓库。
 
 ## 数据放在哪
 

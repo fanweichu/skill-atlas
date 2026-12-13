@@ -1120,6 +1120,11 @@ def open_browser(url: str) -> None:
             else:
                 subprocess.Popen(["open", url])
             return
+        if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            port = url.rsplit(":", 1)[-1].strip("/")
+            print(f"[skill-atlas] no desktop session here; open {url} on a machine with a browser,\n"
+                  f"  e.g. from your laptop: ssh -L {port}:127.0.0.1:{port} <this-host>  then visit {url}")
+            return
         for exe in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
             if shutil.which(exe):
                 subprocess.Popen([exe, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
